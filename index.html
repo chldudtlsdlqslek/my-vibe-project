@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>무엇이 궁금하냥?</title>
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Gamja+Flower&family=Jua&display=swap" rel="stylesheet">
+
+    <style>
+        /* 기본 스타일 바이브 */
+        body {
+            margin: 0;
+            padding: 0;
+            /* ★ 전체 기본 폰트를 동글동글한 '주아체'로 설정! */
+            font-family: 'Jua', sans-serif;
+            background-color: #FFF9E6; /* 아이들이 좋아하는 따뜻한 노란빛 */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            letter-spacing: 1px; /* 글자 간격을 살짝 벌려서 아이들이 읽기 편하게! */
+        }
+
+        .container {
+            text-align: center;
+            width: 100%;
+            max-width: 600px;
+            padding: 20px;
+        }
+
+        h1 {
+            font-size: 3.5rem; /* 글씨체 특성에 맞춰 크기를 큼직하게 튜닝 */
+            color: #FF7F50;
+            margin-bottom: 50px;
+            text-shadow: 3px 3px 0px #FFF; /* 흰색 테두리 효과로 팝업북 느낌 업 */
+        }
+
+        /* 페이지 전환을 위한 클래스 */
+        .page {
+            display: none;
+        }
+        .active {
+            display: block;
+        }
+
+        /* 1페이지: 마이크 버튼 & 애니메이션 */
+        .mic-btn {
+            width: 150px;
+            height: 150px;
+            border-radius: 50%;
+            background-color: #FF6B6B;
+            border: 8px solid #FFF;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.1);
+            cursor: pointer;
+            outline: none;
+            transition: transform 0.2s;
+            position: relative;
+        }
+
+        .mic-btn:active {
+            transform: scale(0.95);
+        }
+
+        .mic-icon {
+            font-size: 4rem;
+            color: white;
+            line-height: 134px;
+        }
+
+        /* ★ 핵심 바이브: 음성 인식 중일 때 둥실둥실 커지는 애니메이션 */
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.7); }
+            50% { transform: scale(1.1); box-shadow: 0 0 0 30px rgba(255, 107, 107, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 107, 107, 0); }
+        }
+
+        .recording {
+            animation: pulse 1.5s infinite ease-in-out;
+            background-color: #4ECDC4; /* 인식 중일 때는 친근한 민트색으로 변경! */
+        }
+
+        .status-text {
+            font-size: 1.8rem;
+            color: #666;
+            margin-top: 30px;
+        }
+
+        /* 2페이지: 결과 화면 */
+        .result-box {
+            background-color: #FFF;
+            border-radius: 30px;
+            padding: 40px 20px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.05);
+            border: 6px solid #FFD166; /* 유치원 교구 같은 도톰한 노란 테두리 */
+            min-height: 150px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 40px;
+        }
+
+        .result-text {
+            /* ★ 아이가 말한 글자는 더 귀엽고 친근한 손글씨 느낌의 '감자꽃체'로 타겟팅! */
+            font-family: 'Gamja Flower', cursive;
+            font-size: 4.5rem; /* 손글씨체는 큼직하게 봐야 제맛! */
+            color: #222;
+            word-break: break-all;
+            line-height: 1.2;
+        }
+
+        .back-btn {
+            padding: 15px 40px;
+            font-size: 1.8rem;
+            font-family: 'Jua', sans-serif;
+            background-color: #FFB703;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.1);
+            transition: background 0.2s;
+        }
+        
+        .back-btn:hover {
+            background-color: #FB8500;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div id="main-page" class="page active">
+            <h1>😺 무엇이 궁금하냥?</h1>
+            <button id="mic-button" class="mic-btn">
+                <span class="mic-icon">🎤</span>
+            </button>
+            <div id="status" class="status-text">버튼을 누르고 말해라냥!</div>
+        </div>
+
+        <div id="result-page" class="page">
+            <h1>😺 짠! 나타났다냥!</h1>
+            <div class="result-box">
+                <div id="result-text" class="result-text"></div>
+            </div>
+            <button id="back-button" class="back-btn">다시 하기냥! 🔄</button>
+        </div>
+    </div>
+
+    <script>
+        // Web Speech API 설정 (브라우저 내장 STT 기능)
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        
+        if (!SpeechRecognition) {
+            alert("이 브라우저는 음성 인식을 지원하지 않는다냥! 크롬(Chrome)을 사용해달라냥!");
+        } else {
+            const recognition = new SpeechRecognition();
+            recognition.lang = 'ko-KR'; // 한국어 설정
+            recognition.interimResults = false; // 중간 결과 제외, 최종 결과만 받아오기
+
+            const mainPage = document.getElementById('main-page');
+            const resultPage = document.getElementById('result-page');
+            const micButton = document.getElementById('mic-button');
+            const statusText = document.getElementById('status');
+            const resultText = document.getElementById('result-text');
+            const backButton = document.getElementById('back-button');
+
+            // 효과음 생성을 위한 Web Audio API 기능 (파일 유실 걱정 없는 뾰롱~ 소리)
+            function playSuccessSound() {
+                const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const osc1 = audioCtx.createOscillator();
+                const gain1 = audioCtx.createGain();
+                osc1.type = 'sine';
+                osc1.frequency.setValueAtTime(523.25, audioCtx.currentTime); // 도(C5)
+                osc1.frequency.exponentialRampToValueAtTime(1046.50, audioCtx.currentTime + 0.15); // 높은 도(C6)
+                
+                gain1.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gain1.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                
+                osc1.connect(gain1);
+                gain1.connect(audioCtx.destination);
+                osc1.start();
+                osc1.stop(audioCtx.currentTime + 0.3);
+            }
+
+            // 마이크 버튼 클릭 이벤트
+            micButton.addEventListener('click', () => {
+                recognition.start();
+            });
+
+            // 음성 인식 시작되었을 때 애니메이션 작동 및 텍스트 변경
+            recognition.onstart = () => {
+                micButton.classList.add('recording'); // 애니메이션 클래스 ON
+                statusText.innerText = "귀 기울여 듣고 있다냥...👂";
+            };
+
+            // 음성 인식 성공했을 때 실행되는 로직
+            recognition.onresult = (event) => {
+                const speechToText = event.results.transcript;
+                
+                // 페이지 전환 및 아이가 말한 글자 세팅
+                mainPage.classList.remove('active');
+                resultPage.classList.add('active');
+                resultText.innerText = speechToText;
+
+                // 글자 나타날 때 효과음 뿜!
+                playSuccessSound();
+            };
+
+            // 음성 인식 종료 시 (성공이든 에러든 마이크가 꺼지면 무조건 실행)
+            recognition.onend = () => {
+                micButton.classList.remove('recording'); // 애니메이션 OFF
+                statusText.innerText = "버튼을 누르고 말해라냥!";
+            };
+
+            // 인식 실패했거나 에러 발생 시 처리
+            recognition.onerror = (event) => {
+                console.error(event.error);
+                statusText.innerText = "잘 안 들렸다냥! 다시 마이크를 눌러달라냥! 😿";
+            };
+
+            // 다시 하기 버튼 클릭 시 메인 화면으로 복귀
+            backButton.addEventListener('click', () => {
+                resultPage.classList.remove('active');
+                mainPage.classList.add('active');
+                resultText.innerText = "";
+            });
+        }
+    </script>
+</body>
+</html>
